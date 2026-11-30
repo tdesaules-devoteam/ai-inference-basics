@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       platform: ${{ steps.plan.outputs.platform }}
       has_build: ${{ steps.plan.outputs.has_build }}
@@ -48,7 +48,7 @@ jobs:
   lint:
     needs:
       - check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Validate shell
@@ -79,7 +79,7 @@ jobs:
         with:
           files: ${{ needs.check.outputs.container_files }}
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -117,7 +117,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
