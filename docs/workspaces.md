@@ -31,5 +31,5 @@ chat, or `opencode run "Explain an embedding in one sentence."`. OpenCode
 the terminal environment. Its local provider uses Chat Completions without
 tool calls; the model is not configured for agentic shell or file operations.
 The bastion image includes the checksum-verified OpenCode binary and Helix (`hx`), the default editor.
-Both `vi` and `vim` launch Helix via symlinks in `/usr/local/bin`. Use `/tmp` or the writable
+The separate `vi` command comes from Fedora’s `vim-minimal` package. Use `/tmp` or the writable
 home directory to edit files; `/repo` is read-only.
