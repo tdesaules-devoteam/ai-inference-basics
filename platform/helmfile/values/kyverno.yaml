@@ -53,6 +53,8 @@ reportsServer:
   enabled: false
 upgrade:
   legacyPolicyCheck:
+    # Allow a cold node to pull the CLI before running the pre-install check.
+    activeDeadlineSeconds: 600
     image:
       tag: v1.20.0@sha256:bd2b8b7c9d550ecf04e0bacaf351adce2f82ce67fd3f291075edcee7f8ab4ab4
 crds:
