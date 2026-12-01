@@ -1,12 +1,11 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  # Retain the distributed chart's identity and storage-mimir-ingester-0 WAL.
-  name: mimir-ingester
+  name: mimir
   namespace: {{ .Release.Namespace }}
 spec:
   replicas: 1
-  serviceName: mimir-ingester-headless
+  serviceName: mimir-headless
   podManagementPolicy: Parallel
   selector:
     matchLabels: {{- include "lab-mimir.selector" . | nindent 6 }}

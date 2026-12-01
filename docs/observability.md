@@ -25,10 +25,10 @@ of telemetry.
 
 Mimir runs as one process (`-target=all`) on this single-node lab. The
 `mimir-gateway` ClusterIP sends reads and writes directly to it, without an
-NGINX pod. Its StatefulSet retains the name `mimir-ingester`, the PVC
-`storage-mimir-ingester-0` and TSDB path `/data/tsdb` to replay the existing
-write-ahead log on upgrades. The former store-gateway and compactor PVCs
-may remain after migration; they are not mounted by the monolith.
+NGINX pod. The `mimir` StatefulSet creates pod `mimir-0` and PVC
+`storage-mimir-0`, with the TSDB at `/data/tsdb`. This naming is intended
+for fresh installs; it does not automatically reuse `storage-mimir-ingester-0`
+from an older installation.
 
 `node tests/browser/qualify.mjs` exercises the authenticated browser and datasource
 path. It submits a uniquely marked chat request, checks Mimir's generation token

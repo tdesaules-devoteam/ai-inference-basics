@@ -195,7 +195,7 @@ assert policy['toolkit']['enabled'] is True
 for route in ('root', 'terminal', 'code', 'headlamp', 'requester', 'grafana', 'oauth2', 'dex'):
     find('HTTPRoute', 'browser-' + route, 'gateway')
 for kind, name, namespace in [('Deployment', 'grafana', 'grafana'), ('StatefulSet', 'loki', 'loki'),
-                              ('StatefulSet', 'tempo', 'tempo'), ('StatefulSet', 'mimir-ingester', 'mimir'),
+                              ('StatefulSet', 'tempo', 'tempo'), ('StatefulSet', 'mimir', 'mimir'),
                               ('DaemonSet', 'otel-node-agent', 'opentelemetry-collector'),
                               ('Deployment', 'otel-cluster', 'opentelemetry-collector')]:
     find(kind, name, namespace)
