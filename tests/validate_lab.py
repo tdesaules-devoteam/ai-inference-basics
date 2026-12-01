@@ -69,20 +69,25 @@ for name in names:
     find('Job', 'model-import', name)
     assert not any(o['kind'] == 'Job' and o['metadata']['name'] == 'model-credentials' for o in objects)
     assert not (root / 'charts' / name / 'files/kube.py').exists()
-deployment = find('Deployment', 'bastion', 'bastion')
-assert len(deployment['spec']['template']['spec']['containers']) == 2
-assert deployment['spec']['template']['spec']['serviceAccountName'] == 'bastion'
-find('PersistentVolumeClaim', 'bastion', 'bastion')
-assert find('ClusterRoleBinding', 'bastion-admin', '')['roleRef']['name'] == 'cluster-admin'
+for tool in ('ttyd', 'code-server'):
+    pod = find('Deployment', tool, tool)['spec']['template']['spec']
+    runtime, = pod['containers']
+    assert runtime['name'] == tool and runtime['workingDir'] == '/repo'
+    assert pod['automountServiceAccountToken'] == (tool == 'ttyd')
+    assert next(v for v in runtime['volumeMounts'] if v['mountPath'] == '/repo')['readOnly']
+    init = {c['name']: c for c in pod['initContainers']}
+    assert init['fetch-materials']['envFrom'] == [{'secretRef': {'name': 's3-materials-reader'}}]
+    find('PersistentVolumeClaim', tool, tool)
+assert find('ClusterRoleBinding', 'ttyd-admin', '')['roleRef']['name'] == 'cluster-admin'
 headlamp_binding = next(o for o in objects if o['kind'] == 'ClusterRoleBinding'
                         and any(s.get('namespace') == 'headlamp' for s in o.get('subjects', [])))
 assert headlamp_binding['roleRef']['name'] == 'cluster-admin'
 find('Job', 'dex-config', 'dex')
 find('Job', 'oauth2-proxy-session', 'oauth2-proxy')
 find('Job', 'rustfs-accounts', 'rustfs')
-for policy in ('model-bucket-sources', 'model-bucket-access', 'oauth2-proxy-oidc-client', 'oauth2-proxy-config', 'bastion-api-key'):
+for policy in ('model-bucket-sources', 'model-bucket-access', 'oauth2-proxy-oidc-client', 'oauth2-proxy-config', 'ttyd-api-key'):
     find('GeneratingPolicy', policy, '')
-for namespace in ('bastion', 'dex', 'oauth2-proxy'):
+for namespace in ('ttyd', 'dex', 'oauth2-proxy'):
     policy = find('MutatingPolicy', namespace + '-reload-credentials', '')['spec']
     assert policy['evaluation']['mutateExisting']['enabled']
     assert policy['matchConditions'][0]['expression'] == 'request.object.data != request.oldObject.data'
@@ -91,8 +96,8 @@ for namespace in ('bastion', 'dex', 'oauth2-proxy'):
     subject = find('RoleBinding', 'credential-reload', namespace)['subjects'][0]
     find('ServiceAccount', subject['name'], subject['namespace'])
 assert not any(o['kind'] in ('Issuer', 'Certificate') and o['metadata'].get('namespace') in ('gateway', 'agentgateway') for o in objects)
-assert not any(o['metadata']['name'] in ('gateway-public-ca', 'bastion-public-ca') for o in objects)
-assert 'lab-ca' not in str(find('Deployment', 'bastion', 'bastion')['spec'])
+assert not any(o['metadata']['name'] in ('gateway-public-ca', 'ttyd-public-ca') for o in objects)
+assert 'lab-ca' not in str(find('Deployment', 'ttyd', 'ttyd')['spec'])
 assert find('Role', 'gateway-credentials', 'gateway')['rules'] == [
     {'apiGroups': [''], 'resources': ['secrets'], 'resourceNames': ['lab-api-key'], 'verbs': ['get', 'update']},
     {'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['create']},
@@ -126,11 +131,11 @@ web_origin = 'http://{}:{}'.format(definition['network']['hostname'], definition
 assert listener['policies']['cors']['allowOrigins'] == [web_origin]
 assert not listener['policies']['cors'].get('allowCredentials', False)
 def collection():
-    return yaml.safe_load(find('ConfigMap', 'requester-collection', 'requester')['data']['models.yaml'])
+    return yaml.safe_load(find('ConfigMap', 'scalar-collection', 'scalar')['data']['models.yaml'])
 
 spec = json.loads(routes['/openapi.json']['policies']['directResponse']['body'])
 assert set(routes) == set(spec['paths'])
-assert 'models.yaml' not in find('ConfigMap', 'requester-collection', 'requester')['data']
+assert 'models.yaml' not in find('ConfigMap', 'scalar-collection', 'scalar')['data']
 root_rule, = find('HTTPRoute', 'browser-root', 'gateway')['spec']['rules']
 assert root_rule['matches'] == [{'path': {'type': 'Exact', 'value': '/'}}]
 extension, = root_rule['filters']
@@ -163,7 +168,7 @@ state = yaml.safe_load(subprocess.check_output(helmfile + ['build'], text=True))
 releases = {r['name']: r for r in state['releases']}
 platform_releases = {'kyverno', 'local-path-provisioner', 'rustfs', 'cert-manager', 'envoy-gateway',
                      'agentgateway-config', 'agentgateway', 'kserve-crds', 'kserve', 'dex-config', 'dex',
-                     'headlamp', 'bastion', 'requester', 'oauth2-proxy', 'gateway', 'gpu-operator', 'hami', 'dcgm-exporter',
+                     'headlamp', 'ttyd', 'code-server', 'scalar', 'oauth2-proxy', 'gateway', 'gpu-operator', 'hami', 'dcgm-exporter',
                      'grafana', 'loki', 'tempo', 'mimir', 'otel-node', 'otel-cluster'}
 assert set(releases) == platform_releases | set(definition['models'])
 assert {n for n, r in releases.items() if r.get('installed', True)} == platform_releases | set(names)
@@ -192,7 +197,7 @@ policy = next(o for o in objects if o['kind'] == 'ClusterPolicy')['spec']
 for component in ('driver', 'devicePlugin', 'migManager', 'dcgmExporter'):
     assert policy[component]['enabled'] is False
 assert policy['toolkit']['enabled'] is True
-for route in ('root', 'terminal', 'code', 'headlamp', 'requester', 'grafana', 'oauth2', 'dex'):
+for route in ('root', 'ttyd', 'code', 'headlamp', 'scalar', 'grafana', 'oauth2', 'dex'):
     find('HTTPRoute', 'browser-' + route, 'gateway')
 for kind, name, namespace in [('Deployment', 'grafana', 'grafana'), ('StatefulSet', 'loki', 'loki'),
                               ('StatefulSet', 'tempo', 'tempo'), ('StatefulSet', 'mimir', 'mimir'),

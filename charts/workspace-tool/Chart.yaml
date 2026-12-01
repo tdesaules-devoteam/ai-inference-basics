@@ -1,0 +1,6 @@
+apiVersion: v2
+name: workspace-tool
+description: Read-only repository viewer or administration terminal for pair training
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

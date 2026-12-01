@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: requester
+  name: scalar
   namespace: {{ .Release.Namespace }}
 spec:
   selector:
-    app: requester
+    app: scalar
   ports:
     - name: http
       port: 80

@@ -68,7 +68,7 @@ assert job['spec']['activeDeadlineSeconds'] == 300
 assert job['spec']['ttlSecondsAfterFinished'] == 3600
 script = job['spec']['template']['spec']['containers'][0]['args'][0]
 compile(script, '<bucket-hook>', 'exec')
-assert "('loki', 'tempo', 'mimir-blocks', 'mimir-ruler', 'mimir-alertmanager', 'models')" in script
+assert "('loki', 'tempo', 'mimir-blocks', 'mimir-ruler', 'mimir-alertmanager', 'models', 'lab-materials')" in script
 assert 'benchmark-results' not in rendered and 'platform-checks' not in rendered
 assert not any(o['metadata']['name'] == 'storage-bootstrap' for o in objects)
 credential_objects = {o['kind']: o for o in objects if o['metadata']['name'] == 'rustfs-credentials'}
@@ -79,7 +79,7 @@ for kind, weight in [('ServiceAccount', '-30'), ('Role', '-20'), ('RoleBinding',
     assert obj['metadata']['annotations']['helm.sh/hook'] == 'pre-install,pre-upgrade'
     assert obj['metadata']['annotations']['helm.sh/hook-weight'] == weight
 rules = credential_objects['Role']['rules']
-assert rules == [{'apiGroups': [''], 'resources': ['secrets'], 'resourceNames': ['rustfs-root', 's3-models', 's3-observability'], 'verbs': ['get']},
+assert rules == [{'apiGroups': [''], 'resources': ['secrets'], 'resourceNames': ['rustfs-root', 's3-models', 's3-observability', 's3-materials-reader', 's3-materials-publisher'], 'verbs': ['get']},
                  {'apiGroups': [''], 'resources': ['secrets'], 'verbs': ['create']}]
 credential_job = credential_objects['Job']
 assert credential_job['spec']['ttlSecondsAfterFinished'] == 3600

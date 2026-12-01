@@ -1,17 +1,17 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: requester
+  name: scalar
   namespace: {{ .Release.Namespace }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: requester
+      app: scalar
   template:
     metadata:
       labels:
-        app: requester
+        app: scalar
       annotations:
         checksum/collection: {{ include (print $.Template.BasePath "/config-map.yaml") . | sha256sum }}
         checksum/ui: {{ include (print $.Template.BasePath "/config-map-ui.yaml") . | sha256sum }}
@@ -90,7 +90,7 @@ spec:
         {{- end }}
         - name: docs
           configMap:
-            name: requester-collection
+            name: scalar-collection
         - name: tmp
           emptyDir: {}
         - name: config

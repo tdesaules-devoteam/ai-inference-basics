@@ -1,29 +1,35 @@
-# Shared administration workspace
+# Shared training tools
 
-Pair training uses one computer, one Dex account named `cluster-admin`, and one shared
-workspace in namespace `bastion`. Its Deployment contains ttyd with Zellij CLI
-and code-server, sharing a 2-GiB PVC. There is no separate Zellij web-token login.
+One Dex session opens three separately deployed development tools. Each
+Deployment, Service and namespace has the tool's name:
 
-- `/ttyd/`: shared Zellij session.
-- `/code/`: shared editor and files (not a Live Share collaboration service).
-- `/grafana/`: Explore the metrics, logs and traces collected by the lab.
-- `/scalar/`: [Scalar HTTP client](requester.md) with model request examples.
-- `/headlamp/`: full Kubernetes administration through the same browser login.
+- `/ttyd/`: ttyd serves the shared Zellij session. The non-root process uses
+  the `ttyd` ServiceAccount with cluster-admin rights for lab exercises.
+- `/code/`: code-server opens `/repo` as a viewer, with Nord and Geist Mono.
+  It has no Kubernetes token or model API key.
+- `/scalar/`: [Scalar](requester.md) sends editable requests to the model API.
 
-The bastion and Headlamp ServiceAccounts have `cluster-admin` permissions across
-all namespaces. The terminal's Linux process remains non-root. The namespace and
-workspace are shared intentionally; there are no Alice/Bob instances or `lab-a`
-and `lab-b` namespaces in new installs.
+Each viewer mounts its own verified snapshot at `/repo` **read-only**. The
+separate home PVCs retain preferences; `/tmp` is writable. Files edited in
+one tool's home do not appear in the other tool. Neither viewer clones Git.
 
-code-server opens the persistent checkout at `/workspace/ai-inference-basics`.
-Initialization applies the Nord theme and Geist fonts, backing up existing settings
-before changing the managed keys. It preserves
-an existing checkout and user settings; it never resets or automatically pulls
-over local changes. This is a Git copy inside the PVC, not the host checkout.
+At bootstrap the RustFS `publish-materials` hook resolves the public training
+repository's `main` once per generation. It archives the main repository
+(submodule contents are not included), writes `repos/<commit>.tar.gz` to the
+`lab-materials` bucket, then activates `generations/<generation>.json` with the
+commit and SHA-256. A dedicated publisher can write; the viewers' init containers
+only have a read-only materials account, never the models or observability keys.
 
-The Fedora Minimal image includes kubectl, k9s, vLLM benchmarking, curl, bash,
-Zellij, Starship, jq, Helix and code-server. Native k0s pulls it by digest from GHCR. No nested container engine is needed.
+To refresh explicitly, increment `materialsGeneration` (default 1) in the
+environment JSON and sync Helmfile. Identical generation numbers reuse their
+published snapshot even after a pod restart or a new push to `main`. Inspect
+`/repo/.lab-revision` in either tool. A blank disk resolves `main` anew.
 
-See [lab access](lab.md) for private credential retrieval, the image prerequisite,
-model activation and qualification commands. A persistent workspace survives Pod
-replacement; destroying the disposable VM destroys its local storage.
+On devenv with a chat model enabled, run `opencode` in ttyd for interactive
+chat, or `opencode run "Explain an embedding in one sentence."`. OpenCode
+2.4.1 uses the private agentgateway Service and the existing model key from
+the terminal environment. Its local provider uses Chat Completions without
+tool calls; the model is not configured for agentic shell or file operations.
+The bastion image includes the checksum-verified OpenCode binary and Helix (`hx`), the default editor.
+Both `vi` and `vim` launch Helix via symlinks in `/usr/local/bin`. Use `/tmp` or the writable
+home directory to edit files; `/repo` is read-only.

@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: requester-collection
+  name: scalar-collection
   namespace: {{ .Release.Namespace }}
 binaryData:
   geist-mono.woff2: {{ .Files.Get "files/geist-mono.woff2.b64" | trim | quote }}
