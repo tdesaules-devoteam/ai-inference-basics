@@ -10,7 +10,7 @@ RUN mkdir -p /tools /opt/code-server && \
     done < tools.lock && \
     install -m 0755 kubectl /tools/kubectl && \
     tar -xzf k9s.tar.gz -C /tools k9s && tar -xzf zellij.tar.gz -C /tools zellij && \
-    tar -xzf starship.tar.gz -C /tools starship && \
+    tar -xzf opencode.tar.gz -C /tools opencode && tar -xzf starship.tar.gz -C /tools starship && \
     tar -xzf uv.tar.gz --strip-components=1 -C /tools uv-x86_64-unknown-linux-gnu/uv && \
     tar -xzf code-server.tar.gz --strip-components=1 -C /opt/code-server
 
@@ -40,7 +40,9 @@ COPY --from=python /opt/venv /opt/venv
 COPY oci/bastion/entrypoint.sh /usr/local/bin/workspace-entrypoint
 COPY oci/bastion/bashrc /etc/lab-bashrc
 COPY oci/bastion/zellij.kdl /etc/zellij/config.kdl
-RUN ln -s /opt/code-server/bin/code-server /usr/local/bin/code-server
+RUN ln -s /opt/code-server/bin/code-server /usr/local/bin/code-server && \
+    ln -s "$(command -v hx)" /usr/local/bin/vi && \
+    ln -s "$(command -v hx)" /usr/local/bin/vim
 COPY oci/bastion/ui-assets.lock /usr/share/ai-inference-basics/ui-assets.lock
 COPY oci/bastion/prepare_ui.py /tmp/prepare_ui.py
 RUN python3.12 /tmp/prepare_ui.py && rm /tmp/prepare_ui.py
