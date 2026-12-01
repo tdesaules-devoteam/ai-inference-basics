@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mimir-config
+  namespace: {{ .Release.Namespace }}
+data:
+  mimir.yaml: |
+    multitenancy_enabled: false
+    usage_stats:
+      enabled: false
+    ingest_storage:
+      enabled: false
+    ingester:
+      push_grpc_method_enabled: true
+      ring:
+        replication_factor: 1
+    server:
+      http_listen_port: 8080
+    blocks_storage:
+      tsdb:
+        dir: /data/tsdb
+      bucket_store:
+        sync_dir: /data/tsdb-sync
+      backend: s3
+      s3:
+        bucket_name: mimir-blocks
+        endpoint: rustfs-svc.rustfs.svc.cluster.local:9000
+        region: us-east-1
+        access_key_id: ${AWS_ACCESS_KEY_ID}
+        secret_access_key: ${AWS_SECRET_ACCESS_KEY}
+        insecure: true
+    ruler_storage:
+      backend: s3
+      s3:
+        bucket_name: mimir-ruler
+        endpoint: rustfs-svc.rustfs.svc.cluster.local:9000
+        region: us-east-1
+        access_key_id: ${AWS_ACCESS_KEY_ID}
+        secret_access_key: ${AWS_SECRET_ACCESS_KEY}
+        insecure: true
+    alertmanager_storage:
+      backend: s3
+      s3:
+        bucket_name: mimir-alertmanager
+        endpoint: rustfs-svc.rustfs.svc.cluster.local:9000
+        region: us-east-1
+        access_key_id: ${AWS_ACCESS_KEY_ID}
+        secret_access_key: ${AWS_SECRET_ACCESS_KEY}
+        insecure: true
+    store_gateway:
+      sharding_ring:
+        replication_factor: 1
+    compactor:
+      data_dir: /data/compactor
+    ruler:
+      rule_path: /data/rules
+    alertmanager:
+      data_dir: /data/alertmanager
+      sharding_ring:
+        replication_factor: 1
+    limits:
+      compactor_blocks_retention_period: 24h
+      max_query_parallelism: 4
+    querier:
+      max_concurrent: 2

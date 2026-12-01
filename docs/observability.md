@@ -1,6 +1,6 @@
 # Observability
 
-Open `/grafana/` on the lab HTTPS origin and sign in with the shared Dex account.
+Open `/grafana/` on the lab web origin and sign in with the shared Dex account.
 In Explore select Mimir (Prometheus), Loki (logs) or Tempo (traces). Helmfile
 provisions these three data sources; no dashboards are installed.
 
@@ -22,6 +22,13 @@ RustFS stores logs in `loki`, traces in `tempo`, and Mimir data in `mimir-blocks
 for these five buckets. The models account has no access to them. Grafana uses
 a PVC for its configuration and database. Keep model prompts and credentials out
 of telemetry.
+
+Mimir runs as one process (`-target=all`) on this single-node lab. The
+`mimir-gateway` ClusterIP sends reads and writes directly to it, without an
+NGINX pod. Its StatefulSet retains the name `mimir-ingester`, the PVC
+`storage-mimir-ingester-0` and TSDB path `/data/tsdb` to replay the existing
+write-ahead log on upgrades. The former store-gateway and compactor PVCs
+may remain after migration; they are not mounted by the monolith.
 
 `node tests/browser/qualify.mjs` exercises the authenticated browser and datasource
 path. It submits a uniquely marked chat request, checks Mimir's generation token

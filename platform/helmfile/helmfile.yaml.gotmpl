@@ -175,11 +175,9 @@ releases:
 
   - name: mimir
     namespace: mimir
-    chart: oci://ghcr.io/grafana/helm-charts/mimir-distributed@sha256:45107a5f1a17f080791834fb1e90d9d5d6b32802506ca9960e6103001bcacf4b
+    chart: ../../charts/mimir
     needs:
       - rustfs/rustfs
-    values:
-      - values/mimir.yaml
 
   - name: otel-node
     namespace: opentelemetry-collector

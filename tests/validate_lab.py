@@ -200,7 +200,12 @@ for kind, name, namespace in [('Deployment', 'grafana', 'grafana'), ('StatefulSe
                               ('Deployment', 'otel-cluster', 'opentelemetry-collector')]:
     find(kind, name, namespace)
 assert not any(o['kind'] == 'ConfigMap' and 'grafana_dashboard' in (o['metadata'].get('labels') or {}) for o in objects)
-assert not any(o['metadata'].get('namespace') == 'mimir' and 'kafka' in o['metadata']['name'] for o in objects)
+mimir, = [o for o in objects if o['metadata'].get('namespace') == 'mimir'
+          and o['kind'] in ('Deployment', 'StatefulSet', 'DaemonSet', 'Job')]
+assert mimir['spec']['replicas'] == 1
+container, = mimir['spec']['template']['spec']['containers']
+assert '-target=all' in container['args']
+assert find('Service', 'mimir-gateway', 'mimir')['spec']['selector'] == mimir['spec']['selector']['matchLabels']
 find('GeneratingPolicy', 'observability-bucket-access', '')
 find('GeneratingPolicy', 'grafana-admin-access', '')
 definition = json.loads((root / 'infra/infra-definition.scaleway.sample.json').read_text())
