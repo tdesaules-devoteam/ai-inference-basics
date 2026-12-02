@@ -32,6 +32,7 @@ infra = json.loads(Path(sys.argv[2]).read_text())
 values['provisionImage'] = infra['images']['provision']
 values['imagePullPolicy'] = infra['images']['pullPolicy']
 values['modelNames'] = []
+values['materialsGeneration'] = 1
 values['extraManifests'] = [obj for obj in values['extraManifests'] if obj['kind'] != 'GeneratingPolicy']
 Path(sys.argv[3]).write_text(yaml.safe_dump(values))
 PY

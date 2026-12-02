@@ -45,9 +45,9 @@ class CredentialReload(unittest.TestCase):
 
     def test_changed_credentials_patch_only_the_named_deployment(self):
         policies = []
-        for chart in ('bastion', 'dex-config'):
-            namespace = 'dex' if chart == 'dex-config' else chart
-            rendered = subprocess.check_output(['helm', 'template', chart, str(ROOT / 'charts' / chart),
+        for chart in ('workspace-tool', 'dex-config'):
+            namespace = 'dex' if chart == 'dex-config' else 'ttyd'
+            rendered = subprocess.check_output(['helm', 'template', namespace, str(ROOT / 'charts' / chart),
                 '-n', namespace, '--set', 'bastionImage=fixture@sha256:' + 'a' * 64,
                 '--set', 'provisionImage=fixture@sha256:' + 'b' * 64,
                 '--set', 'access.adminEmail=fixture@example.test', '--set', 'access.adminPassword=fixture',

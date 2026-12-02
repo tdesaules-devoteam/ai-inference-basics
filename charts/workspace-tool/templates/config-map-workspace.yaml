@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-workspace
+  namespace: {{ .Release.Namespace }}
+data:
+  {{- if and (eq .Release.Name "ttyd") .Values.localChatModel }}
+  opencode.json: |
+    {
+      "$schema": "https://opencode.ai/config.json",
+      "model": {{ printf "lab/%s" .Values.localChatModel | toJson }},
+      "policies": [
+        {"action": "provider.use", "resource": "*", "effect": "deny"},
+        {"action": "provider.use", "resource": "lab", "effect": "allow"}
+      ],
+      "providers": {
+        "lab": {
+          "name": "Lab agentgateway",
+          "package": "@opencode/ai/providers/openai-compatible",
+          "env": ["OPENAI_API_KEY"],
+          "settings": {"baseURL": {{ .Values.apiBaseUrl | toJson }}},
+          "body": {"tool_choice": "none", "chat_template_kwargs": {"enable_thinking": false}},
+          "models": {
+            {{ .Values.localChatModel | toJson }}: {
+              "capabilities": {"tools": false, "input": ["text"], "output": ["text"]},
+              "limit": {"context": 32768, "output": 1024}
+            }
+          }
+        }
+      }
+    }
+  {{- end }}
+  starship.toml: |
+{{ .Files.Get "files/starship.toml" | indent 4 }}
+  workspace.py: |
+{{ .Files.Get "files/workspace.py" | indent 4 }}
+  fetch.py: |
+{{ .Files.Get "files/fetch.py" | indent 4 }}

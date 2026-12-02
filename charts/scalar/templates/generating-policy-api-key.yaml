@@ -1,15 +1,13 @@
-{{- if not .Values.localHttp }}
+{{- if .Values.splitModelGateway }}
 apiVersion: policies.kyverno.io/v1
 kind: GeneratingPolicy
 metadata:
-  name: bastion-public-ca
+  name: scalar-api-key
 spec:
   evaluation:
     generateExisting:
       enabled: true
     synchronize:
-      enabled: true
-    orphanDownstreamOnPolicyDelete:
       enabled: true
   matchConstraints:
     resourceRules:
@@ -21,12 +19,12 @@ spec:
           - CREATE
           - UPDATE
         resources:
-          - configmaps
+          - secrets
         resourceNames:
-          - lab-ca
+          - lab-api-key
   matchConditions:
-    - name: public-gateway-ca
-      expression: object.metadata.namespace == "gateway"
+    - name: gateway-source
+      expression: object.metadata.namespace == "gateway" && has(object.data) && "lab" in object.data
   generate:
     - template:
         interpolate: cel
@@ -34,9 +32,9 @@ spec:
           apiVersion: v1
           kind: Secret
           metadata:
-            name: lab-ca
+            name: lab-api-key
             namespace: {{ .Release.Namespace }}
           type: Opaque
-          stringData:
-            ca.crt: (( object.data["ca.crt"] ))
+          data:
+            lab: (( object.data.lab ))
 {{- end }}
