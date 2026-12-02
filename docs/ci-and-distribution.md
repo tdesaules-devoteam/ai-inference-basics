@@ -19,8 +19,11 @@ unit pulls remote references before Helmfile and waits for explicit imports only
 for `localhost/` references. Never put registry tokens into the committed sample.
 
 Dispatch `release.yml` on `main` without inputs to prepare a release. The
-version plan uses `cliff.toml`: the first official tag is `1.0.0` and tags
-are stable `MAJOR.MINOR.PATCH` values without a `v` prefix. A tag push
+version plan uses `cliff.toml`: the first pre-launch release is `0.0.1`.
+Tags use `MAJOR.MINOR.PATCH` without a `v` prefix or pre-release suffix.
+Subsequent pre-launch releases follow the normal `0.x` bump rules.
+Reserve `1.0.0` for an explicit promotion at service opening: changing
+`initial_tag` again would not override an existing release tag. A tag push
 verifies the published images and creates the GitHub Release.
 
 Here `x86_64` (Linux) and `amd64` (OCI) mean the same thing. The current lab
