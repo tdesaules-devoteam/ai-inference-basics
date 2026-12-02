@@ -63,9 +63,11 @@ extraManifests:
           - rustfs-root
           - s3-models
           - s3-observability
+          - s3-materials-reader
+          - s3-materials-publisher
         verbs: [get]
       # Kubernetes RBAC cannot restrict create by resourceNames. The script creates
-      # only the three named credential Secrets in this release namespace.
+      # only the named credential Secrets in this release namespace.
       - apiGroups: [""]
         resources: [secrets]
         verbs: [create]
@@ -176,7 +178,8 @@ extraManifests:
                               with urlopen(request, context=context, timeout=10) as response:
                                   return json.load(response)
                           created = ensure_secret(api, os.environ["POD_NAMESPACE"])
-                          for name, access in (('s3-models', 'lab-models'), ('s3-observability', 'lab-observability')):
+                          for name, access in (('s3-models', 'lab-models'), ('s3-observability', 'lab-observability'),
+                                               ('s3-materials-reader', 'lab-materials-reader'), ('s3-materials-publisher', 'lab-materials-publisher')):
                               raw = subprocess.check_output(['kubectl', '-n', os.environ['POD_NAMESPACE'], 'get', 'secret', name, '--ignore-not-found', '-o', 'json'], text=True)
                               if not raw.strip():
                                   document = {'apiVersion': 'v1', 'kind': 'Secret', 'type': 'Opaque',
@@ -236,7 +239,7 @@ extraManifests:
                   from botocore.exceptions import ClientError
                   s3 = boto3.client('s3', endpoint_url=os.environ['S3_ENDPOINT'], region_name='us-east-1',
                                     config=Config(s3={'addressing_style': 'path'}))
-                  for bucket in ('loki', 'tempo', 'mimir-blocks', 'mimir-ruler', 'mimir-alertmanager', 'models'):
+                  for bucket in ('loki', 'tempo', 'mimir-blocks', 'mimir-ruler', 'mimir-alertmanager', 'models', 'lab-materials'):
                       try:
                           s3.head_bucket(Bucket=bucket)
                       except ClientError as error:
@@ -244,7 +247,7 @@ extraManifests:
                               raise
                           s3.create_bucket(Bucket=bucket)
                       s3.head_bucket(Bucket=bucket)
-                  print('Six application buckets are available.')
+                  print('Application buckets are available.')
               env:
                 - name: S3_ENDPOINT
                   value: 'http://rustfs-svc.{{ .Release.Namespace }}.svc.cluster.local:9000'
@@ -299,9 +302,13 @@ extraManifests:
                   accounts = [
                       ('lab-models', ['models'], os.environ['AWS_ACCESS_KEY_ID'], os.environ['AWS_SECRET_ACCESS_KEY'], False),
                       ('lab-observability', ['loki', 'tempo', 'mimir-blocks', 'mimir-ruler', 'mimir-alertmanager'],
-                       os.environ['OBS_ACCESS_KEY_ID'], os.environ['OBS_SECRET_ACCESS_KEY'], True)]
+                       os.environ['OBS_ACCESS_KEY_ID'], os.environ['OBS_SECRET_ACCESS_KEY'], True),
+                      ('lab-materials-publisher', ['lab-materials'], os.environ['PUBLISH_ID'], os.environ['PUBLISH_KEY'], False),
+                      ('lab-materials-reader', ['lab-materials'], os.environ['READ_ID'], os.environ['READ_KEY'], False)]
                   for name, buckets, access, secret, allow_delete in accounts:
                       objects = ['s3:GetObject', 's3:PutObject', 's3:AbortMultipartUpload', 's3:ListMultipartUploadParts']
+                      if name == 'lab-materials-reader':
+                          objects = ['s3:GetObject']
                       if allow_delete:
                           objects.append('s3:DeleteObject')
                       policy = {'Version': '2012-10-17', 'Statement': [
@@ -330,6 +337,26 @@ extraManifests:
                   valueFrom:
                     secretKeyRef:
                       name: s3-observability
+                      key: AWS_SECRET_ACCESS_KEY
+                - name: READ_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-materials-reader
+                      key: AWS_ACCESS_KEY_ID
+                - name: READ_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-materials-reader
+                      key: AWS_SECRET_ACCESS_KEY
+                - name: PUBLISH_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-materials-publisher
+                      key: AWS_ACCESS_KEY_ID
+                - name: PUBLISH_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: s3-materials-publisher
                       key: AWS_SECRET_ACCESS_KEY
               volumeMounts:
                 - name: workspace
@@ -463,3 +490,92 @@ extraManifests:
       generate:
         # Clone mode tracks source updates, unlike a template reading an external Secret.
         - expression: generator.Apply(object.metadata.name, [variables.reader, variables.writer])
+
+  - apiVersion: policies.kyverno.io/v1
+    kind: GeneratingPolicy
+    metadata:
+      name: materials-reader-access
+    spec:
+      evaluation:
+        generateExisting:
+          enabled: true
+        synchronize:
+          enabled: true
+      matchConstraints:
+        resourceRules:
+          - apiGroups: [""]
+            apiVersions: [v1]
+            operations: [CREATE, UPDATE]
+            resources: [namespaces]
+            resourceNames: [ttyd, code-server]
+      variables:
+        - name: source
+          expression: resource.Get("v1", "secrets", "rustfs", "s3-materials-reader")
+      generate:
+        - expression: generator.Apply(object.metadata.name, [variables.source])
+  - apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: publish-materials
+      namespace: '{{ .Release.Namespace }}'
+      annotations:
+        helm.sh/hook: post-install,post-upgrade
+        helm.sh/hook-weight: "20"
+        helm.sh/hook-delete-policy: before-hook-creation
+    spec:
+      activeDeadlineSeconds: 300
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: publish
+              image: '{{ .Values.provisionImage }}'
+              imagePullPolicy: '{{ .Values.imagePullPolicy }}'
+              envFrom:
+                - secretRef:
+                    name: s3-materials-publisher
+              env:
+                - name: GENERATION
+                  value: '{{ .Values.materialsGeneration }}'
+                - name: ENDPOINT
+                  value: 'http://rustfs-svc.{{ .Release.Namespace }}.svc.cluster.local:9000'
+              command: [python3, -c]
+              args:
+                - |
+                  import hashlib, json, os, re, tempfile, shutil
+                  from urllib.request import urlopen
+                  import boto3
+                  from botocore.exceptions import ClientError
+                  s3 = boto3.client('s3', region_name='us-east-1', endpoint_url=os.environ['ENDPOINT'])
+                  bucket = 'lab-materials'
+                  key = 'generations/' + str(int(os.environ['GENERATION'])) + '.json'
+                  try:
+                      s3.head_object(Bucket=bucket, Key=key)
+                  except ClientError as error:
+                      if error.response['ResponseMetadata']['HTTPStatusCode'] != 404:
+                          raise
+                  else:
+                      print('Generation already published:', key)
+                      raise SystemExit(0)
+                  repo = 'tdesaules-devoteam/ai-inference-basics'
+                  with urlopen('https://api.github.com/repos/' + repo + '/commits/main', timeout=30) as res:
+                      revision = json.load(res)['sha']
+                  assert re.fullmatch('[a-f0-9]{40}', revision)
+                  archive_key = 'repos/' + revision + '.tar.gz'
+                  try:
+                      digest = s3.head_object(Bucket=bucket, Key=archive_key)['Metadata']['sha256']
+                  except ClientError as error:
+                      if error.response['ResponseMetadata']['HTTPStatusCode'] != 404:
+                          raise
+                      with tempfile.TemporaryFile() as archive:
+                          with urlopen('https://codeload.github.com/' + repo + '/tar.gz/' + revision, timeout=120) as res:
+                              shutil.copyfileobj(res, archive)
+                          archive.seek(0)
+                          digest = hashlib.file_digest(archive, 'sha256').hexdigest()
+                          archive.seek(0)
+                          s3.upload_fileobj(archive, bucket, archive_key, ExtraArgs={'Metadata': {'sha256': digest}})
+                  manifest = json.dumps({'revision': revision, 'sha256': digest}).encode()
+                  s3.put_object(Bucket=bucket, Key=key, Body=manifest, ContentType='application/json')
+                  print('Activated', key, revision, digest)

@@ -1,13 +1,16 @@
-{{- if .Values.splitModelGateway }}
+{{- if eq .Release.Name "ttyd" }}
+{{- if not .Values.localHttp }}
 apiVersion: policies.kyverno.io/v1
 kind: GeneratingPolicy
 metadata:
-  name: requester-api-key
+  name: ttyd-public-ca
 spec:
   evaluation:
     generateExisting:
       enabled: true
     synchronize:
+      enabled: true
+    orphanDownstreamOnPolicyDelete:
       enabled: true
   matchConstraints:
     resourceRules:
@@ -19,12 +22,12 @@ spec:
           - CREATE
           - UPDATE
         resources:
-          - secrets
+          - configmaps
         resourceNames:
-          - lab-api-key
+          - lab-ca
   matchConditions:
-    - name: gateway-source
-      expression: object.metadata.namespace == "gateway" && has(object.data) && "lab" in object.data
+    - name: public-gateway-ca
+      expression: object.metadata.namespace == "gateway"
   generate:
     - template:
         interpolate: cel
@@ -32,9 +35,10 @@ spec:
           apiVersion: v1
           kind: Secret
           metadata:
-            name: lab-api-key
+            name: lab-ca
             namespace: {{ .Release.Namespace }}
           type: Opaque
-          data:
-            lab: (( object.data.lab ))
+          stringData:
+            ca.crt: (( object.data["ca.crt"] ))
+{{- end }}
 {{- end }}

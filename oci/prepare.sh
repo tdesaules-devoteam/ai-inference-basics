@@ -18,7 +18,7 @@ for name in "${images[@]}"; do
   case "$name" in
     bastion)
       podman run --rm --entrypoint bash "$image" -ec \
-        'kubectl version --client; k9s version; ttyd --version; zellij --version; starship --version; hx --version; code-server --version; curl --version; jq --version; vllm bench serve --help >/dev/null; python3 -c "import json5"; test -s /usr/share/ai-inference-basics/ttyd.html' ;;
+        'kubectl version --client; k9s version; ttyd --version; zellij --version; starship --version; hx --version; vi --version; opencode --version; code-server --version; curl --version; jq --version; vllm bench serve --help >/dev/null; python3 -c "import json5"; test -s /usr/share/ai-inference-basics/ttyd.html' ;;
     provision)
       podman run --rm --entrypoint python3 "$image" -c 'import huggingface_hub,boto3,bcrypt,yaml'
       podman run --rm --entrypoint rc "$image" --version ;;

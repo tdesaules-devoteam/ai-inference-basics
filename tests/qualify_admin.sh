@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Run with the lab administrator context after the shared workspace is Ready.
+# Verify isolation and snapshot consistency in the actual runtime containers.
 set -euo pipefail
-for identity in system:serviceaccount:bastion:bastion system:serviceaccount:headlamp:headlamp; do
+for identity in system:serviceaccount:ttyd:ttyd system:serviceaccount:headlamp:headlamp; do
   kubectl auth can-i '*' '*' --all-namespaces --as="$identity" | grep -Fx yes
 done
-kubectl -n bastion exec deployment/bastion -c terminal -- kubectl auth can-i '*' '*' --all-namespaces | grep -Fx yes
-marker="qualification-$(openssl rand -hex 8)"
-trap 'kubectl -n bastion exec deployment/bastion -c terminal -- rm -f "/workspace/$marker" >/dev/null' EXIT
-# The positional argument is expanded by bash inside the terminal container.
-# shellcheck disable=SC2016
-kubectl -n bastion exec deployment/bastion -c terminal -- bash -ec 'echo shared-admin > "$1"' _ "/workspace/$marker"
-test "$(kubectl -n bastion exec deployment/bastion -c editor -- cat "/workspace/$marker")" = shared-admin
-test "$(kubectl -n bastion get deployment -o json | jq '.items | length')" = 1
-echo 'Shared workspace and full bastion/Headlamp administrator rights passed.'
+expected=''
+for tool in ttyd code-server; do
+  run=(kubectl -n "$tool" exec "deployment/$tool" -c "$tool" --)
+  revision=$("${run[@]}" cat /repo/.lab-revision)
+  [[ $revision =~ ^[0-9a-f]{40}$ && ( -z $expected || $revision == "$expected" ) ]]
+  expected=$revision
+  "${run[@]}" sh -ec 'test -s /repo/README.md; ! touch /repo/.lab-write-probe; touch /tmp/.lab-write-probe; rm /tmp/.lab-write-probe'
+done
+kubectl -n ttyd exec deployment/ttyd -- kubectl auth can-i '*' '*' --all-namespaces | grep -Fx yes
+kubectl -n code-server exec deployment/code-server -- test ! -e /var/run/secrets/kubernetes.io/serviceaccount/token
+echo "Both viewers use read-only materials at $expected."

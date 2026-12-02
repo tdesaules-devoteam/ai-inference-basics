@@ -20,9 +20,15 @@ splitModelGateway: {{ eq $infra.environment "devenv" }}
 {{ if eq $infra.environment "devenv" -}}
 apiNodePort: {{ $infra.network.apiNodePort }}
 apiBaseUrl: http://agentgateway.agentgateway.svc.cluster.local/v1
+{{ range $name := $models -}}
+{{ if eq (readFile (printf "../../charts/%s/values.yaml" $name) | fromYaml).task "chat" -}}
+localChatModel: {{ $name | quote }}
+{{ end -}}
+{{ end -}}
 {{ end -}}
 modelPaths:
 {{- range $name := $models }}
   {{ $name }}: {{ index (dict "chat" "/v1/chat/completions" "embeddings" "/v1/embeddings" "rerank" (ternary "/v2/rerank" "/cohere/v2/rerank" (eq $infra.environment "devenv"))) (readFile (printf "../../charts/%s/values.yaml" $name) | fromYaml).task | quote }}
 {{- end }}
 modelApiOrigin: {{ printf "%s://%s:%v" $scheme $infra.network.hostname (index $infra.network "apiNodePort" | default $infra.network.httpsNodePort) | quote }}
+materialsGeneration: {{ index $infra "materialsGeneration" | default 1 }}

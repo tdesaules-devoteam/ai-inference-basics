@@ -1,0 +1,5 @@
+apiVersion: v2
+name: mimir
+description: Single-process metrics storage for the lab
+version: 0.1.0
+appVersion: "3.2.6"

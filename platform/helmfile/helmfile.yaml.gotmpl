@@ -175,11 +175,9 @@ releases:
 
   - name: mimir
     namespace: mimir
-    chart: oci://ghcr.io/grafana/helm-charts/mimir-distributed@sha256:45107a5f1a17f080791834fb1e90d9d5d6b32802506ca9960e6103001bcacf4b
+    chart: ../../charts/mimir
     needs:
       - rustfs/rustfs
-    values:
-      - values/mimir.yaml
 
   - name: otel-node
     namespace: opentelemetry-collector
@@ -234,18 +232,20 @@ releases:
     values:
       - values/headlamp.yaml
 
-  - name: bastion
-    namespace: bastion
-    chart: ../../charts/bastion
+{{- range $tool := list "ttyd" "code-server" }}
+  - name: {{ $tool }}
+    namespace: {{ $tool }}
+    chart: ../../charts/workspace-tool
     needs:
       - gateway/gateway
-      - local-path-provisioner/local-path-provisioner
+      - rustfs/rustfs
     values:
       - ../../infra/helmfile/lab.yaml.gotmpl
+{{- end }}
 
-  - name: requester
-    namespace: requester
-    chart: ../../charts/requester
+  - name: scalar
+    namespace: scalar
+    chart: ../../charts/scalar
     needs:
       - gateway/gateway
     values:
@@ -257,10 +257,11 @@ releases:
     version: "10.7.4"
     needs:
       - dex/dex
-      - bastion/bastion
+      - ttyd/ttyd
+      - code-server/code-server
       - headlamp/headlamp
       - grafana/grafana
-      - requester/requester
+      - scalar/scalar
     values:
       - values/oauth2-proxy.yaml
       - ../../infra/helmfile/lab.yaml.gotmpl

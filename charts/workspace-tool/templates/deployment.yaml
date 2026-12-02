@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: bastion
+  name: {{ .Release.Name }}
   namespace: {{ $.Release.Namespace }}
 spec:
   replicas: 1
@@ -9,15 +9,16 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app: bastion
+      app: {{ .Release.Name }}
   template:
     metadata:
       labels:
-        app: bastion
+        app: {{ .Release.Name }}
       annotations:
         checksum/workspace: {{ include (print $.Template.BasePath "/config-map-workspace.yaml") . | sha256sum }}
     spec:
-      serviceAccountName: bastion
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: {{ eq .Release.Name "ttyd" }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -26,6 +27,26 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        - name: fetch-materials
+          image: {{ required "provisionImage is required" .Values.provisionImage | quote }}
+          command:
+            - python3
+            - /scripts/fetch.py
+          envFrom:
+            - secretRef:
+                name: s3-materials-reader
+          env:
+            - name: MATERIALS_GENERATION
+              value: {{ .Values.materialsGeneration | quote }}
+          volumeMounts:
+            - name: repo
+              mountPath: /repo
+            - name: workspace-config
+              mountPath: /scripts
+              readOnly: true
+            - name: temporary
+              mountPath: /tmp
+        {{- if eq .Release.Name "code-server" }}
         - name: workspace
           image: {{ required "bastionImage is required" .Values.bastionImage | quote }}
           imagePullPolicy: {{ .Values.imagePullPolicy | default "IfNotPresent" }}
@@ -33,10 +54,6 @@ spec:
             - python3
             - /scripts/workspace.py
           env:
-            - name: REPOSITORY_URL
-              value: {{ .Values.repository.url | quote }}
-            - name: REPOSITORY_DIRECTORY
-              value: {{ .Values.repository.directory | quote }}
             - name: EDITOR_THEME
               value: {{ .Values.editor.theme | quote }}
           securityContext:
@@ -53,6 +70,8 @@ spec:
               cpu: "1"
               memory: 512Mi
           volumeMounts:
+            - name: viewer
+              mountPath: /viewer
             - name: workspace
               mountPath: /workspace
             - name: workspace-config
@@ -60,12 +79,14 @@ spec:
               readOnly: true
             - name: temporary
               mountPath: /tmp
+        {{- end }}
       containers:
-        {{- range $component := list "terminal" "editor" }}
+        {{- $component := .Release.Name }}
         - name: {{ $component }}
           image: {{ required "bastionImage is required" $.Values.bastionImage | quote }}
           imagePullPolicy: {{ $.Values.imagePullPolicy | default "IfNotPresent" }}
-          {{- if eq $component "editor" }}
+          workingDir: /repo
+          {{- if eq $component "code-server" }}
           command:
             - code-server
           args:
@@ -76,7 +97,7 @@ spec:
             - --disable-telemetry
             - --disable-update-check
             - --ignore-last-opened
-            - {{ $.Values.repository.directory | quote }}
+            - /repo
           {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -93,8 +114,16 @@ spec:
               value: hx
             - name: STARSHIP_CONFIG
               value: /etc/lab-ui/starship.toml
+            {{- if eq $component "ttyd" }}
+            # xterm.js and Zellij support RGB; advertise it to terminal applications.
+            - name: COLORTERM
+              value: truecolor
+            {{- if $.Values.localChatModel }}
+            - name: OPENCODE_CLI_CONFIG_CONTENT
+              value: '{"theme":{"name":"nord","mode":"dark"}}'
+            {{- end }}
             - name: LAB_NAMESPACE
-              value: bastion
+              value: ttyd
             - name: TERMINAL_BASE_PATH
               value: /ttyd
             - name: OPENAI_BASE_URL
@@ -114,12 +143,13 @@ spec:
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/lab-ca/ca.crt
         {{- end }}
+            {{- end }}
           ports:
             - name: {{ $component }}
-              containerPort: {{ if eq $component "terminal" }}7681{{ else }}8080{{ end }}
+              containerPort: {{ if eq $component "ttyd" }}7681{{ else }}8080{{ end }}
           readinessProbe:
             httpGet:
-              path: {{ if eq $component "terminal" }}/ttyd/{{ else }}/healthz{{ end }}
+              path: {{ if eq $component "ttyd" }}/ttyd/{{ else }}/healthz{{ end }}
               port: {{ $component }}
             initialDelaySeconds: 5
           resources:
@@ -130,27 +160,47 @@ spec:
               cpu: "2"
               memory: 2Gi
           volumeMounts:
+            {{- if eq $component "code-server" }}
+            - name: viewer
+              mountPath: /opt/code-server/lib/vscode/out/vs/code/browser/workbench/workbench.css
+              subPath: workbench.css
+              readOnly: true
+            {{- end }}
+            {{- if and (eq $component "ttyd") .Values.localChatModel }}
+            - name: workspace-config
+              mountPath: /etc/opencode/opencode.json
+              subPath: opencode.json
+              readOnly: true
+            {{- end }}
             - name: workspace-config
               mountPath: /etc/lab-ui
               readOnly: true
             - name: workspace
               mountPath: /workspace
-        {{- if not $.Values.localHttp }}
+        {{- if and (eq .Release.Name "ttyd") (not $.Values.localHttp) }}
             - name: ca
               mountPath: /etc/lab-ca
               readOnly: true
         {{- end }}
             - name: temporary
               mountPath: /tmp
-        {{- end }}
+            - name: repo
+              mountPath: /repo
+              readOnly: true
       volumes:
+        {{- if eq .Release.Name "code-server" }}
+        - name: viewer
+          emptyDir: {}
+        {{- end }}
+        - name: repo
+          emptyDir: {}
         - name: workspace-config
           configMap:
-            name: bastion-workspace
+            name: {{ .Release.Name }}-workspace
         - name: workspace
           persistentVolumeClaim:
-            claimName: bastion
-        {{- if not $.Values.localHttp }}
+            claimName: {{ .Release.Name }}
+        {{- if and (eq .Release.Name "ttyd") (not $.Values.localHttp) }}
         - name: ca
           secret:
             secretName: lab-ca

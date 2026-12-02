@@ -89,7 +89,7 @@ try {
   assert.equal(await page.locator('.monaco-workbench').evaluate(e =>
     getComputedStyle(e).getPropertyValue('--vscode-editor-background').trim().toLowerCase()), '#2e3440',
     'Editor Nord theme missing');
-  assert.equal(new URL(page.url()).searchParams.get('folder'), '/workspace/ai-inference-basics',
+  assert.equal(new URL(page.url()).searchParams.get('folder'), '/repo',
     'Editor did not open the repository by default');
   assert.equal(await page.locator('input[type="password"]:visible').count(), 0);
   phase = 'headlamp';
