@@ -4,11 +4,6 @@ name: release
     tags:
       - '*'
   workflow_dispatch:
-    inputs:
-      images-only:
-        description: Publish qualified application images without creating a Git tag or GitHub Release
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -54,7 +49,7 @@ jobs:
           full: ${{ steps.files.outputs.full }}
       - uses: tdesaules/github-actions/workflow/new-release-plan@be037a8ee89b4431dde66fe72c482b5e9c66d137
         id: version
-        if: github.event_name == 'workflow_dispatch' && !inputs.images-only
+        if: github.event_name == 'workflow_dispatch'
   lint:
     needs:
       - check
@@ -92,8 +87,7 @@ jobs:
     needs:
       - check
       - lint
-    if: ${{ !cancelled() && needs.check.result == 'success' && needs.lint.result == 'success' && needs.check.outputs.has_build == 'true' && (inputs.images-only
-      || needs.check.outputs.changed == 'true') }}
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.lint.result == 'success' && needs.check.outputs.has_build == 'true' && needs.check.outputs.changed == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -135,7 +129,7 @@ jobs:
       - build
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.lint.result == 'success' && needs.check.outputs.has_tests == 'true' && ((needs.check.outputs.has_build
       == 'true' && needs.build.result == 'success') || (needs.check.outputs.has_build == 'false' && needs.build.result == 'skipped')) && (github.ref_type
-      == 'tag' || inputs.images-only || needs.check.outputs.changed == 'true') }}
+      == 'tag' || needs.check.outputs.changed == 'true') }}
     services:
       candidate-registry:
         image: ghcr.io/tdesaules/github-actions/workflow-start-test-registry@sha256:547299ae6d1a04bb99e7c874fd3ca14b1616ef1a38619843038023b153ff7250
@@ -251,8 +245,7 @@ jobs:
       packages: write
       id-token: write
     steps:
-      - if: ${{ !inputs.images-only }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: ${{ vars.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
@@ -344,7 +337,7 @@ jobs:
           application-reused: ${{ needs.check.outputs.reused }}
           application-digests: '{"bastion":"${{ steps.bastion.outputs.digest || fromJSON(needs.check.outputs.reused).bastion }}","provision":"${{ steps.provision.outputs.digest
             || fromJSON(needs.check.outputs.reused).provision }}"}'
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.images-only }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
       - uses: tdesaules/github-actions/workflow/new-github-release@be037a8ee89b4431dde66fe72c482b5e9c66d137
         with:
           repository: ${{ github.repository }}

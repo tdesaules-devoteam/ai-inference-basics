@@ -18,10 +18,10 @@ to the verified public digest references in the environment JSON. The bootstrap
 unit pulls remote references before Helmfile and waits for explicit imports only
 for `localhost/` references. Never put registry tokens into the committed sample.
 
-For package publication without a Git release, dispatch `release.yml` on `main`
-with `images-only=true`. This uses the same build, functional test, receipt and
-public digest checks with the job's `packages: write` permission; no bot token
-or source ref mutation is needed in this mode.
+Dispatch `release.yml` on `main` without inputs to prepare a release. The
+version plan uses `cliff.toml`: the first official tag is `1.0.0` and tags
+are stable `MAJOR.MINOR.PATCH` values without a `v` prefix. A tag push
+verifies the published images and creates the GitHub Release.
 
 Here `x86_64` (Linux) and `amd64` (OCI) mean the same thing. The current lab
 ships AMD64 binaries and Python wheels. ARM64 is a distinct target and is not
