@@ -12,7 +12,7 @@
     "apiBearerToken": "REPLACE_ME"
   },
   "images": {
-    "bastion": "ghcr.io/tdesaules-devoteam/ai-inference-basics/bastion@sha256:ff23341520e8827114683bd7002d4983a336d8e8ebb8a543c94008badb70cea2",
+    "bastion": "ghcr.io/tdesaules-devoteam/ai-inference-basics/bastion@sha256:fad93ce32a56f4707c3427735553e4428ef64f693b59a1f0282b09fc7e6805b7",
     "provision": "ghcr.io/tdesaules-devoteam/ai-inference-basics/provision@sha256:aae7b357929c635293747a05a48c2713b2d2597846ac431782ed7d67be077c98",
     "pullPolicy": "IfNotPresent"
   },
