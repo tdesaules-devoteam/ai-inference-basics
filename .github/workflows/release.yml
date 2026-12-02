@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       has_build: ${{ steps.plan.outputs.has_build }}
       has_tests: ${{ steps.plan.outputs.has_tests }}
@@ -58,7 +58,7 @@ jobs:
   lint:
     needs:
       - check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Validate shell
@@ -84,7 +84,7 @@ jobs:
         with:
           files: ${{ needs.check.outputs.container_files }}
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -124,7 +124,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -237,7 +237,7 @@ jobs:
           identity: https://github.com/${{ github.repository }}/.github/workflows/release.yml@refs/heads/main
           issuer: https://token.actions.githubusercontent.com
   release:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs:
       - check
       - lint
