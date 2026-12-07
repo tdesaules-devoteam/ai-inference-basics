@@ -1,3 +1,3 @@
-image: docker.io/scalarapi/api-reference:0.6.33@sha256:0de4f5d93a517f85f785d1517530504ecd719e1615c510f6b674524edd2985b9
+image: docker.io/scalarapi/api-reference:0.6.36@sha256:ca152809c2be9cf65edfe6eb973f16ba3505d682900a68df55a7e252108ea831
 modelApiOrigin: ""
 modelNames: []
